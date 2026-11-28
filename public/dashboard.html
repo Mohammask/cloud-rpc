@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud RPC - Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div id="toastContainer" class="toast-container"></div>
+
+    <div class="dashboard-wrapper">
+        <aside class="sidebar">
+            <div class="user-profile">
+                <div class="avatar-container">
+                    <img id="userAvatar" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjUwIiBmaWxsPSIjNTg2NUYyIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSIzOCIgcj0iMTgiIGZpbGw9IiNmMmYzZjUiLz48cGF0aCBkPSJNMjIgODRjMC0xNiAxMi0yNiAyOC0yNnMyOCAxMCAyOCAyNiIgZmlsbD0iI2YyZjNmNSIvPjwvc3ZnPg==" alt="Avatar">
+                    <div id="statusDot" class="status-indicator"></div>
+                </div>
+                <div class="user-info">
+                    <h3 id="userName">Loading...</h3>
+                    <p id="statusText">Connected</p>
+                </div>
+                <button type="button" id="langToggleBtn" class="lang-toggle-btn" title="Switch Language / تغيير اللغة">
+                    <i class="fa-solid fa-globe"></i>
+                    <span id="langToggleLabel">AR</span>
+                </button>
+            </div>
+            <nav class="menu">
+                <button id="tabBuilderBtn" class="active"><i class="fa-solid fa-gamepad"></i> <span data-i18n="nav_builder">Presence Builder</span></button>
+                <button id="tabAdvancedBtn"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="nav_advanced">Advanced &amp; Spotify</span></button>
+                <button id="tabProfilesBtn"><i class="fa-solid fa-users-rectangle"></i> <span data-i18n="nav_profiles">Profiles Manager</span></button>
+                <button id="tabAutomationBtn"><i class="fa-solid fa-robot"></i> <span data-i18n="nav_automation">Automation System</span></button>
+                <button id="tabLibraryBtn"><i class="fa-solid fa-layer-group"></i> <span data-i18n="nav_library">Smart Game Library</span></button>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="save-btn" id="toggleServiceBtn" style="background-color: #da373c;">🔴 Power Off Service</button>
+                <button type="button" class="logout-btn" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="logout">Logout</span></button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            
+            <section id="builderSection" class="tab-section active">
+                <header>
+                    <h1 data-i18n="builder_title">Presence Builder ⚙️</h1>
+                    <p data-i18n="builder_desc">Core settings for your rich presence.</p>
+                </header>
+                
+                <div class="form-container">
+                    
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label data-i18n="lbl_account_status">Account Status</label>
+                            <select id="inputStatus">
+                                <option value="online">🟢 Online</option>
+                                <option value="idle">🌙 Idle (AFK)</option>
+                                <option value="dnd">🔴 Do Not Disturb</option>
+                                <option value="invisible">⚫ Invisible</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label data-i18n="lbl_device_spoofer">Device Spoofer</label>
+                            <select id="inputDevice">
+                                <option value="desktop" data-i18n="opt_dev_desktop">💻 Desktop (PC)</option>
+                                <option value="mobile" data-i18n="opt_dev_mobile">📱 Mobile (Phone)</option>
+                                <option value="browser" data-i18n="opt_dev_browser">🌐 Browser (Web)</option>
+                                <option value="vr" data-i18n="opt_dev_vr">🥽 VR Headset (Meta Quest)</option>
+                                <option value="playstation" data-i18n="opt_dev_ps">🎮 PlayStation (PS5)</option>
+                                <option value="xbox" data-i18n="opt_dev_xbox">🎮 Xbox (Series X|S)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="input-row" style="margin-top: 10px;">
+                        <div class="input-group">
+                            <label data-i18n="lbl_custom_emoji">Custom Status (Emoji)</label>
+                            <input type="text" id="inputCustomEmoji" maxlength="64" placeholder="e.g. 🔥">
+                        </div>
+                        <div class="input-group">
+                            <label data-i18n="lbl_custom_text">Custom Status (Text)</label>
+                            <input type="text" id="inputCustomText" maxlength="128" placeholder="e.g. Sleeping...">
+                        </div>
+                    </div>
+
+                    <hr style="border: 0; border-top: 1px solid #1e1f22; margin: 15px 0;">
+
+                    <div class="rpc-master-banner">
+                        <div>
+                            <h3 style="color: #f2f3f5; font-size: 15px; margin-bottom: 3px;" data-i18n="rpc_banner_title">🎮 Rich Presence (RPC)</h3>
+                            <p style="color: #b5bac1; font-size: 12px;" data-i18n="rpc_banner_desc">Display games, apps, or Spotify on your profile.</p>
+                        </div>
+                        <div class="switch-container">
+                            <label class="switch blue">
+                                <input type="checkbox" id="inputRpcEnabled" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="locked-area-wrapper" id="editFocusTarget">
+                        <div id="builderMasterLock" class="locked-overlay hidden">
+                            <div class="locked-message rotator-lock">
+                                <i class="fa-solid fa-rotate"></i>
+                                <p data-i18n="lock_rotator_title">Auto-Rotator is ENABLED!</p>
+                                <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_rotator_desc">Disable Auto-Rotator to edit your RPC.</span>
+                            </div>
+                        </div>
+
+                        <div id="builderRpcLock" class="locked-overlay hidden">
+                            <div class="locked-message" style="border-color: #f2f3f5;">
+                                <i class="fa-solid fa-power-off" style="color: #f2f3f5;"></i>
+                                <p data-i18n="lock_rpc_title">Rich Presence is OFF</p>
+                                <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_rpc_desc">Toggle the switch above to enable Game/Spotify editing.</span>
+                            </div>
+                        </div>
+
+                        <div id="builderSpotifyLock" class="locked-overlay hidden">
+                            <div class="locked-message">
+                                <i class="fa-brands fa-spotify"></i>
+                                <p data-i18n="lock_spotify_title">Spotify Spoofer is currently ENABLED!</p>
+                                <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_spotify_desc">Disable Spotify in the Advanced tab to edit game details.</span>
+                            </div>
+                        </div>
+
+                        <div class="input-row" style="margin-bottom: 20px;">
+                            <div class="input-group">
+                                <label data-i18n="lbl_activity_type">Activity Type</label>
+                                <select id="inputType">
+                                    <option value="0">🎮 Playing</option>
+                                    <option value="1">📺 Streaming</option>
+                                    <option value="2">🎧 Listening to</option>
+                                    <option value="3">👀 Watching</option>
+                                    <option value="5">🏆 Competing in</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_name">Name (Top Text)</label>
+                                <input type="text" id="inputName" maxlength="128" placeholder="e.g. Visual Studio Code">
+                            </div>
+                        </div>
+                        
+                        <div class="input-row" style="margin-bottom: 20px;">
+                            <div class="input-group">
+                                <label data-i18n="lbl_state">State (Bottom Text)</label>
+                                <input type="text" id="inputState" maxlength="128" placeholder="e.g. Editing page.js">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_details">Details (Middle Text)</label>
+                                <input type="text" id="inputDetails" maxlength="128" placeholder="e.g. Workspace: Project">
+                            </div>
+                        </div>
+
+                        <div class="input-row" style="margin-bottom: 20px;">
+                            <div class="input-group">
+                                <label data-i18n="lbl_app_id">App ID (Optional)</label>
+                                <input type="text" id="inputAppId" maxlength="20" placeholder="1234567890...">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_start_time">Start Time (HH:MM or Mins, Empty for 0)</label>
+                                <input type="text" id="inputTime" maxlength="16" placeholder="e.g. 1:15 or 15 or empty">
+                            </div>
+                        </div>
+
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label data-i18n="lbl_large_img">Large Image (URL or ID)</label>
+                                <input type="text" id="inputLargeImg" maxlength="512" placeholder="https://...">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_small_img">Small Image (URL or ID)</label>
+                                <input type="text" id="inputSmallImg" maxlength="512" placeholder="https://...">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button class="save-action-btn" id="saveBtn1">Save Core Settings ☁️</button>
+                </div>
+            </section>
+
+            <section id="advancedSection" class="tab-section">
+                <header>
+                    <h1><span data-i18n="advanced_title">Advanced &amp; Spotify</span> <i class="fa-brands fa-spotify" style="color:#1DB954;"></i></h1>
+                    <p data-i18n="advanced_desc">Enable Spotify spoofing or add rich presence buttons and hovers.</p>
+                </header>
+
+                <div class="form-container">
+                    <div class="locked-area-wrapper">
+                        <div id="advancedMasterLock" class="locked-overlay hidden">
+                            <div class="locked-message rotator-lock">
+                                <i class="fa-solid fa-rotate"></i>
+                                <p data-i18n="lock_rotator_title">Auto-Rotator is ENABLED!</p>
+                                <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_rotator_desc">Disable the Auto-Rotator to manually edit settings.</span>
+                            </div>
+                        </div>
+
+                        <div id="advancedRpcLock" class="locked-overlay hidden">
+                            <div class="locked-message" style="border-color: #f2f3f5;">
+                                <i class="fa-solid fa-power-off" style="color: #f2f3f5;"></i>
+                                <p data-i18n="lock_rpc_title">Rich Presence is OFF</p>
+                                <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_rpc_adv_desc">Enable RPC in the Builder tab to use these features.</span>
+                            </div>
+                        </div>
+
+                        <div class="spotify-spoofer-box">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                <h3 style="color: #f2f3f5; font-size: 16px;"><i class="fa-brands fa-spotify" style="color: #1DB954;"></i> <span data-i18n="spotify_box_title">Spotify Spoofer</span></h3>
+                                <div class="switch-container">
+                                    <span style="font-size: 13px; font-weight: bold; color: #b5bac1;" data-i18n="lbl_enable">Enable</span>
+                                    <label class="switch">
+                                        <input type="checkbox" id="inputIsSpotify">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div class="input-row" style="margin-bottom: 15px;">
+                                <div class="input-group">
+                                    <label data-i18n="lbl_spotify_track">Track Name (Top Text)</label>
+                                    <input type="text" id="inputSpotifyTrack" maxlength="128" placeholder="e.g. Starboy">
+                                </div>
+                                <div class="input-group">
+                                    <label data-i18n="lbl_spotify_artist">Artist Name (Middle Text)</label>
+                                    <input type="text" id="inputSpotifyArtist" maxlength="128" placeholder="e.g. The Weeknd">
+                                </div>
+                            </div>
+                            
+                            <div class="input-row" style="margin-bottom: 15px;">
+                                <div class="input-group">
+                                    <label data-i18n="lbl_spotify_album">Album Name (Bottom Text)</label>
+                                    <input type="text" id="inputSpotifyAlbum" maxlength="128" placeholder="e.g. Starboy Album">
+                                </div>
+                                <div class="input-group">
+                                    <label data-i18n="lbl_spotify_image">Album Cover URL</label>
+                                    <input type="text" id="inputSpotifyImage" maxlength="512" placeholder="https://...">
+                                </div>
+                            </div>
+
+                            <div class="input-row" style="margin-bottom: 15px;">
+                                <div class="input-group">
+                                    <label data-i18n="lbl_spotify_current">Current Position (MM:SS)</label>
+                                    <input type="text" id="inputSpotifyCurrent" maxlength="12" placeholder="e.g. 1:15">
+                                </div>
+                                <div class="input-group">
+                                    <label data-i18n="lbl_spotify_duration">Total Duration (MM:SS)</label>
+                                    <input type="text" id="inputSpotifyDuration" maxlength="12" placeholder="e.g. 3:45">
+                                </div>
+                            </div>
+
+                            <div class="input-row">
+                                <div class="switch-container">
+                                    <label class="switch">
+                                        <input type="checkbox" id="inputSpotifyLoop">
+                                        <span class="slider"></span>
+                                    </label>
+                                    <span style="font-size: 13px; font-weight: bold; color: #b5bac1;" data-i18n="lbl_spotify_loop">Loop Track (Auto-Restart)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr style="border: 0; border-top: 1px solid #1e1f22; margin: 10px 0;">
+
+                        <h3 style="color: #f2f3f5; font-size: 15px; margin-bottom: 10px;" data-i18n="sec_hover_texts">🖼️ Hover Texts</h3>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label data-i18n="lbl_large_text">Large Image Hover Text</label>
+                                <input type="text" id="inputLargeText" maxlength="128" placeholder="Text when hovering large image">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_small_text">Small Image Hover Text</label>
+                                <input type="text" id="inputSmallText" maxlength="128" placeholder="Text when hovering small image">
+                            </div>
+                        </div>
+
+                        <hr style="border: 0; border-top: 1px solid #1e1f22; margin: 10px 0;">
+
+                        <h3 style="color: #f2f3f5; font-size: 15px; margin-bottom: 10px;" data-i18n="sec_buttons">🔗 Clickable Buttons</h3>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label data-i18n="lbl_btn1_label">Button 1 Label</label>
+                                <input type="text" id="inputBtn1Label" maxlength="32" placeholder="e.g. View Repo">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_btn1_url">Button 1 URL</label>
+                                <input type="text" id="inputBtn1Url" maxlength="512" placeholder="https://...">
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label data-i18n="lbl_btn2_label">Button 2 Label</label>
+                                <input type="text" id="inputBtn2Label" maxlength="32" placeholder="e.g. Join Server">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_btn2_url">Button 2 URL</label>
+                                <input type="text" id="inputBtn2Url" maxlength="512" placeholder="https://...">
+                            </div>
+                        </div>
+
+                        <hr style="border: 0; border-top: 1px solid #1e1f22; margin: 10px 0;">
+
+                        <h3 style="color: #f2f3f5; font-size: 15px; margin-bottom: 10px;" data-i18n="sec_party">🎮 Party System</h3>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label data-i18n="lbl_party_size">Party Size (Current)</label>
+                                <input type="number" id="inputPartySize" min="1" max="9999" placeholder="e.g. 1">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_party_max">Party Max</label>
+                                <input type="number" id="inputPartyMax" min="1" max="9999" placeholder="e.g. 4">
+                            </div>
+                        </div>
+                    </div>
+                    <button class="save-action-btn" id="saveBtn2">Save Advanced Settings ☁️</button>
+                </div>
+            </section>
+
+            <section id="profilesSection" class="tab-section">
+                <header>
+                    <h1 data-i18n="profiles_title">Profiles Manager 🗂️</h1>
+                    <p data-i18n="profiles_desc">Save up to 10 custom presence profiles for quick loading.</p>
+                </header>
+
+                <div class="form-container">
+                    <div class="profiles-header-controls">
+                        <span class="profiles-counter" id="profilesCounter">0 / 10 Saved</span>
+                        <button class="btn-create-profile" id="btnCreateProfile"><i class="fa-solid fa-plus"></i> <span data-i18n="btn_save_profile">Save Current as Profile</span></button>
+                    </div>
+
+                    <div class="profiles-grid" id="profilesGrid"></div>
+                </div>
+            </section>
+
+            <section id="automationSection" class="tab-section">
+                <header>
+                    <h1 data-i18n="automation_title">Automation System 🤖</h1>
+                    <p data-i18n="automation_desc">Configure Auto-Rotator and Smart Sleep schedules.</p>
+                </header>
+
+                <div class="form-container">
+                    
+                    <div class="rotator-header-switch">
+                        <h3><i class="fa-solid fa-rotate"></i> <span data-i18n="rotator_title">Auto-Rotator System</span></h3>
+                        <div class="switch-container">
+                            <label class="switch blue">
+                                <input type="checkbox" id="inputRotatorActive">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="warning-banner">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span data-i18n="rotator_warning"><strong>Warning:</strong> Use at your own risk. Delays are restricted to a minimum of 20 seconds to prevent temporary API bans from Discord.</span>
+                    </div>
+
+                    <div id="rotatorEditWrapper" class="disabled-queue-wrapper">
+                        <div class="rotator-controls">
+                            <select class="rotator-add-select" id="rotatorAddSelect">
+                                <option value="" disabled selected>Select a saved profile to add...</option>
+                            </select>
+                            <button class="btn-add-rotator" id="btnAddRotator" data-i18n="btn_add_queue">Add to Queue</button>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <span style="color: #b5bac1; font-weight: bold; font-size: 14px;" data-i18n="lbl_queue_seq">Queue Sequence:</span>
+                            <div class="switch-container">
+                                <span style="font-size: 13px; font-weight: bold; color: #b5bac1;" data-i18n="lbl_loop_queue">Loop Queue</span>
+                                <label class="switch blue">
+                                    <input type="checkbox" id="inputRotatorLoopQueue">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="rotator-queue" id="rotatorQueue"></div>
+                    </div>
+
+                    <hr style="border: 0; border-top: 1px solid #1e1f22; margin: 20px 0;">
+
+                    <div class="sleep-header-switch">
+                        <h3><i class="fa-solid fa-moon"></i> <span data-i18n="sleep_title">Smart Sleep Scheduler</span></h3>
+                        <div class="switch-container">
+                            <label class="switch blue">
+                                <input type="checkbox" id="inputSleepActive">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="sleep-info-banner">
+                        <div class="sleep-info-header">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <strong data-i18n="sleep_how_title">How Smart Sleep Works:</strong>
+                            <span id="sleepLiveStatusBadge" class="sleep-status-badge">Disabled</span>
+                        </div>
+                        <ul class="sleep-info-list">
+                            <li data-i18n="sleep_how_1"><strong>Auto Sleep &amp; Wake Cycle:</strong> Set both <em>Uptime</em> and <em>Downtime</em> so your presence stays ON for Uptime, sleeps OFF for Downtime, and wakes back ON automatically.</li>
+                            <li data-i18n="sleep_how_2"><strong>Manual Sleep + Auto Wake-Up:</strong> Set <em>Downtime</em>, save, and click <strong>"Power Off Service"</strong> in the sidebar whenever you want to sleep — the timer will automatically power your account back ON once Downtime finishes!</li>
+                        </ul>
+                    </div>
+
+                    <div id="sleepEditWrapper" class="disabled-queue-wrapper">
+                        <div class="input-row" style="margin-bottom: 15px;">
+                            <div class="input-group">
+                                <label data-i18n="lbl_uptime">Uptime (Time ON before auto-sleep) (HH:MM)</label>
+                                <input type="text" id="inputUptime" placeholder="e.g. 2:00 (2 Hours) or leave empty">
+                            </div>
+                            <div class="input-group">
+                                <label data-i18n="lbl_downtime">Downtime (Sleep duration until auto-wake) (HH:MM)</label>
+                                <input type="text" id="inputDowntime" placeholder="e.g. 8:00 (8 Hours)">
+                            </div>
+                        </div>
+                        
+                        <div class="input-row">
+                            <div class="switch-container">
+                                <label class="switch">
+                                    <input type="checkbox" id="inputScheduleLoop">
+                                    <span class="slider"></span>
+                                </label>
+                                <span style="font-size: 13px; font-weight: bold; color: #b5bac1;" data-i18n="lbl_schedule_loop">Loop Schedule (Auto-Repeat Cycle)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="save-action-btn" id="saveAutomationBtn" style="margin-top: 20px;">Save Automation Settings ⚡</button>
+                </div>
+            </section>
+
+            <section id="librarySection" class="tab-section">
+                <header>
+                    <h1 data-i18n="library_title">Smart Game Library 📚</h1>
+                    <p data-i18n="library_desc">Search Discord's official database. Selecting a game will autofill the Presence Builder.</p>
+                </header>
+                
+                <div class="locked-area-wrapper">
+                    <div id="libraryMasterLock" class="locked-overlay hidden">
+                        <div class="locked-message rotator-lock">
+                            <i class="fa-solid fa-rotate"></i>
+                            <p data-i18n="lock_rotator_title">Auto-Rotator is ENABLED!</p>
+                            <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_rotator_desc">Disable the Auto-Rotator to manually edit settings.</span>
+                        </div>
+                    </div>
+
+                    <div id="libraryRpcLock" class="locked-overlay hidden">
+                        <div class="locked-message" style="border-color: #f2f3f5;">
+                            <i class="fa-solid fa-power-off" style="color: #f2f3f5;"></i>
+                            <p data-i18n="lock_rpc_title">Rich Presence is OFF</p>
+                            <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_rpc_lib_desc">Enable RPC in the Builder tab to search games.</span>
+                        </div>
+                    </div>
+
+                    <div id="librarySpotifyLock" class="locked-overlay hidden">
+                        <div class="locked-message">
+                            <i class="fa-brands fa-spotify"></i>
+                            <p data-i18n="lock_spotify_title">Spotify Spoofer is ENABLED!</p>
+                            <span style="font-size:12px; font-weight:normal; color:#b5bac1;" data-i18n="lock_spotify_lib_desc">Please disable Spotify to search and apply games.</span>
+                        </div>
+                    </div>
+
+                    <div class="library-search-box">
+                        <input type="text" id="librarySearchInput" placeholder="Type a game name (e.g. Minecraft, Roblox)..." autocomplete="off">
+                    </div>
+                    <div id="librarySearchResults" class="search-results-container">
+                        <p style="text-align:center; color:#b5bac1; padding:20px;" data-i18n="search_prompt">Start typing to search...</p>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="app-footer dashboard-footer">
+                <span>Made with ♥️ by <strong>Mohammask</strong></span>
+            </footer>
+
+        </main>
+
+        <aside class="preview-area">
+            <h2 data-i18n="live_preview">Live Preview 👀</h2>
+
+            <div id="serviceOfflineScreen" class="service-offline-screen hidden">
+                <i class="fa-solid fa-power-off"></i>
+                <h3 data-i18n="service_offline_title">Service Offline</h3>
+                <p data-i18n="service_offline_desc">The bot is currently powered off. Click "Power On Service" to resume your presence.</p>
+                <div id="offlineSleepWakeBadge" class="offline-sleep-wake-badge hidden">
+                    <i class="fa-solid fa-moon"></i>
+                    <span id="offlineSleepWakeText">Smart Sleep Active: Will wake up automatically</span>
+                </div>
+            </div>
+            
+            <div id="discordCardMain" class="discord-card">
+                <div class="card-header">
+                    <div class="card-avatar-wrapper">
+                        <img id="cardAvatar" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjUwIiBmaWxsPSIjNTg2NUYyIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSIzOCIgcj0iMTgiIGZpbGw9IiNmMmYzZjUiLz48cGF0aCBkPSJNMjIgODRjMC0xNiAxMi0yNiAyOC0yNnMyOCAxMCAyOCAyNiIgZmlsbD0iI2YyZjNmNSIvPjwvc3ZnPg==" alt="Avatar">
+                        <div id="cardStatusDot" class="card-status-dot"></div>
+                    </div>
+                    <div class="card-user-info">
+                        <div class="card-username-row">
+                            <h4 id="cardUsername">User</h4>
+                            <span id="previewDeviceBadge" class="preview-device-badge" title="Spoofed Device">💻</span>
+                        </div>
+                        <div id="previewCustomStatus" class="preview-custom-status hidden">
+                            <span class="emoji" id="previewEmoji"></span>
+                            <span class="text" id="previewCustomText"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card-body" id="rpcBody">
+                    <p class="activity-title" id="previewActivityTitle">PLAYING</p>
+                    <div class="activity-content">
+                        
+                        <div class="activity-main-row">
+                            <div class="activity-images">
+                                <div class="img-wrapper" id="largeImgWrapper">
+                                    <div id="previewPlaceholder" class="img-placeholder">?</div>
+                                    <img id="previewLargeImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="large-img hidden" alt="Large">
+                                    <span class="tooltip-text hidden" id="tooltipLarge"></span>
+                                </div>
+                                <div class="small-img-wrapper hidden" id="smallImgWrapper">
+                                    <img id="previewSmallImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="small-img" alt="Small">
+                                    <span class="tooltip-text hidden" id="tooltipSmall"></span>
+                                </div>
+                            </div>
+                            
+                            <div class="activity-text">
+                                <strong id="previewName">Unknown Game</strong>
+                                <p id="previewDetails">...</p>
+                                <p id="previewState">...</p>
+                                <p id="previewParty" class="hidden" style="font-size: 13px; color: #b5bac1; margin-top: 2px;"></p>
+                                
+                                <p id="previewTime" class="elapsed-time hidden"></p>
+                                
+                                <div id="spotifyNoteTime" class="spotify-note-container hidden">
+                                    <i class="fa-solid fa-music" style="color:#1DB954; font-size: 11px;"></i> 
+                                    <span id="spotifyNoteText" style="color:#1DB954; font-weight:600; font-size:13px;">0:00</span>
+                                </div>
+
+                                <div id="spotifyProgressBar" class="spotify-progress-container hidden">
+                                    <div class="spotify-progress-bar">
+                                        <div class="spotify-progress-fill" id="spotifyProgressFill"></div>
+                                    </div>
+                                    <div class="spotify-progress-times">
+                                        <span id="spotifyCurrentTimeText">0:00</span>
+                                        <span id="spotifyDurationTimeText">0:00</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="preview-buttons-container hidden" id="previewButtonsContainer">
+                            <button type="button" class="discord-preview-btn hidden" id="previewBtn1"></button>
+                            <button type="button" class="discord-preview-btn hidden" id="previewBtn2"></button>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <footer class="app-footer mobile-bottom-footer">
+                <span>Made with ♥️ by <strong>Mohammask</strong></span>
+            </footer>
+        </aside>
+    </div>
+
+    <div id="modalOverlay" class="modal-overlay hidden">
+        <div id="modalCreateProfile" class="modal-box hidden">
+            <h2 data-i18n="modal_save_title">Save Profile</h2>
+            <p data-i18n="modal_save_desc">Enter a name for this profile preset.</p>
+            <div class="input-group">
+                <input type="text" id="inputProfileName" maxlength="64" placeholder="e.g. Profile 1">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel modal-cancel-btn" data-i18n="btn_cancel">Cancel</button>
+                <button type="button" class="btn-confirm" id="btnConfirmSaveProfile" data-i18n="btn_save">Save</button>
+            </div>
+        </div>
+
+        <div id="modalDeleteProfile" class="modal-box hidden">
+            <h2 data-i18n="modal_del_title">Delete Profile</h2>
+            <p>Are you sure you want to delete the profile <strong id="deleteProfileTargetName" style="color:#f2f3f5;">Name</strong>? This cannot be undone.</p>
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel modal-cancel-btn" data-i18n="btn_cancel">Cancel</button>
+                <button type="button" class="btn-danger" id="btnConfirmDeleteProfile" data-i18n="btn_delete">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

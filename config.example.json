@@ -1,0 +1,11 @@
+{
+  "token": "YOUR_DISCORD_BOT_TOKEN_HERE",
+  "clientId": "YOUR_DISCORD_CLIENT_ID_HERE",
+  "clientSecret": "YOUR_DISCORD_CLIENT_SECRET_HERE",
+  "ownerId": "YOUR_DISCORD_USER_ID_HERE",
+  "adminId": "YOUR_DISCORD_USER_ID_HERE",
+  "cookieSecret": "YOUR_RANDOM_64_CHAR_HEX_COOKIE_SECRET_HERE",
+  "defaultLang": "en",
+  "port": 3000,
+  "redirectUri": "http://localhost:3000/callback"
+}

@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Runtime & Sensitive Data
+config.json
+tokens.json
+rpc_configs.json
+detectable_games.json
+*.tmp
+.env
+
+# Session Logs
+logs/*
+!logs/.gitkeep
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
