@@ -7,5 +7,6 @@
   "cookieSecret": "YOUR_RANDOM_64_CHAR_HEX_COOKIE_SECRET_HERE",
   "defaultLang": "en",
   "port": 3000,
-  "redirectUri": "http://localhost:3000/callback"
+  "redirectUri": "http://localhost:3000/callback",
+  "trustProxy": false
 }

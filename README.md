@@ -169,17 +169,19 @@ To authorize Rich Presence updates via OAuth2 without a user token, enable **Soc
 
 ## Installation & Configuration
 
-### 1. Prerequisites
+### Option A: Bare Node.js
+
+#### 1. Prerequisites
 - [Node.js](https://nodejs.org/) **v18.0.0** or newer.
 
-### 2. Clone the Repository & Install Packages
+#### 2. Clone the Repository & Install Packages
 ```bash
 git clone https://github.com/Mohammask/cloud-rpc.git
 cd cloud-rpc
 npm install
 ```
 
-### 3. Configure `config.json`
+#### 3. Configure `config.json`
 Copy `config.example.json` to `config.json` (`config.json` is excluded by `.gitignore` so secrets are never committed) and fill in the values from the steps above:
 
 ```bash
@@ -196,7 +198,8 @@ cp config.example.json config.json
   "cookieSecret": "YOUR_RANDOM_64_CHAR_HEX_COOKIE_SECRET_HERE",
   "defaultLang": "en",
   "port": 3000,
-  "redirectUri": "http://localhost:3000/callback"
+  "redirectUri": "http://localhost:3000/callback",
+  "trustProxy": false
 }
 ```
 
@@ -210,14 +213,42 @@ cp config.example.json config.json
 | `defaultLang` | Default UI language (`"en"` or `"ar"`) used before a user switches language in the browser. |
 | `port` | Port number for the Express web dashboard (e.g., `3000` or your hosting panel port). |
 | `redirectUri` | Must match the exact Redirect URI added in **Developer Portal -> OAuth2 -> Redirects**. |
+| `trustProxy` | Express `trust proxy` setting (`false`, `true`, or hop count like `1`). Defaults to `false` for direct exposure; set to `1` when running behind a single reverse proxy (Nginx, Caddy, Traefik, Cloudflare Tunnel). |
 
-> **Tip:** All `config.json` fields can also be supplied or overridden via environment variables (`DISCORD_TOKEN`, `CLIENT_ID`, `CLIENT_SECRET`, `OWNER_ID`, `ADMIN_ID`, `COOKIE_SECRET`, `DEFAULT_LANG`, `PORT`, `REDIRECT_URI`).
+> **Environment Variables:** All `config.json` fields can also be supplied or overridden via environment variables (`DISCORD_TOKEN`, `CLIENT_ID`, `CLIENT_SECRET`, `OWNER_ID`, `ADMIN_ID`, `COOKIE_SECRET`, `DEFAULT_LANG`, `PORT`, `REDIRECT_URI`, `TRUST_PROXY`). You can also set `DATA_DIR` (defaults to `.`) to store runtime files (`tokens.json`, `rpc_configs.json`, `detectable_games.json`, and `logs/`) in a dedicated directory.
 
-### 4. Start the Server
+#### 4. Start the Server
 ```bash
 npm start
 ```
 Open `http://localhost:3000` (or your configured server URL), click **Login with Discord**, click **Authorize**, and configure your Rich Presence from the dashboard.
+
+### Option B: Docker Compose (Homelab / Self-Hosting)
+
+The included [`Dockerfile`](./Dockerfile) runs as a non-root `node` user (`UID 1000`) on `node:22-alpine` with `DATA_DIR=/app/data` so all persistent state lives in a single mounted volume.
+
+1. Create the data directory and a `.env` file (gitignored) in the repository root:
+   ```bash
+   mkdir -p data
+   cat <<'EOF' > .env
+   DISCORD_TOKEN=YOUR_DISCORD_BOT_TOKEN_HERE
+   CLIENT_ID=YOUR_DISCORD_CLIENT_ID_HERE
+   CLIENT_SECRET=YOUR_DISCORD_CLIENT_SECRET_HERE
+   OWNER_ID=YOUR_DISCORD_USER_ID_HERE
+   ADMIN_ID=YOUR_DISCORD_USER_ID_HERE
+   COOKIE_SECRET=YOUR_RANDOM_64_CHAR_HEX_COOKIE_SECRET_HERE
+   REDIRECT_URI=http://localhost:3000/callback
+   DEFAULT_LANG=en
+   TRUST_PROXY=false
+   PORT=3000
+   EOF
+   ```
+   > **Reverse Proxy Note:** If placing Cloud RPC behind Nginx, Caddy, or Traefik with HTTPS, set `REDIRECT_URI=https://your-domain.com/callback` and `TRUST_PROXY=1`.
+2. Build and start the container:
+   ```bash
+   docker compose up -d --build
+   ```
+   *(If your host user is not UID `1000` on Linux, run `chown -R 1000:1000 data` before starting.)*
 
 ---
 
@@ -226,7 +257,8 @@ Open `http://localhost:3000` (or your configured server URL), click **Login with
 ```text
 cloud-rpc/
 ├── assets/                  # Documentation & README screenshots
-├── logs/                    # Automatic timestamped session logs (gitignored)
+├── data/                    # Docker persistent volume mount for DATA_DIR=/app/data (gitignored)
+├── logs/                    # Automatic timestamped session logs in bare Node mode (gitignored)
 ├── public/                  # Frontend Web Dashboard
 │   ├── index.html           # OAuth2 Login landing page
 │   ├── login.js             # Login page localization & OAuth error handler
@@ -236,6 +268,9 @@ cloud-rpc/
 ├── bot.js                   # Express server, OAuth2 engine & WebSocket Gateway manager
 ├── config.example.json      # Example configuration template
 ├── config.json              # Local config (gitignored — copy from config.example.json)
+├── Dockerfile               # Minimal non-root node:22-alpine container image
+├── docker-compose.yml       # Single-volume Homelab Compose definition
+├── .dockerignore            # Excludes secrets, runtime data, and local node_modules from image
 ├── tokens.json              # Atomic SafeStore for OAuth2 tokens (auto-managed, gitignored)
 ├── rpc_configs.json         # Atomic SafeStore for user RPC profiles & settings (gitignored)
 ├── detectable_games.json    # Local cache of Discord detectable games (gitignored)

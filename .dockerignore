@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules
+config.json
+tokens.json
+rpc_configs.json
+detectable_games.json
+logs
+logs/*
+data
+data/*
+.env
+*.tmp
+assets
+README.md
+LICENSE
+npm-debug.log*

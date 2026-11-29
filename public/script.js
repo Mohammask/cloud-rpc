@@ -1488,8 +1488,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (reqId !== latestAppIconReqId) {
                     return;
                 }
-                if (data && data.icon) {
-                    fetchedAppIcon = `https://cdn.discordapp.com/app-icons/${encodeURIComponent(cleanedId)}/${encodeURIComponent(data.icon)}.png?size=256`;
+                const resolvedHash = data && (data.icon_hash || data.icon);
+                if (resolvedHash) {
+                    fetchedAppIcon = `https://cdn.discordapp.com/app-icons/${encodeURIComponent(cleanedId)}/${encodeURIComponent(resolvedHash)}.png?size=256`;
                 } else {
                     fetchedAppIcon = null;
                 }
@@ -1539,8 +1540,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     apps.forEach((app) => {
                         const div = document.createElement('div');
                         div.className = 'search-item';
-                        const iconUrl = app.icon
-                            ? `https://cdn.discordapp.com/app-icons/${encodeURIComponent(app.id)}/${encodeURIComponent(app.icon)}.png?size=256`
+                        const iconHash = app.icon_hash || app.icon;
+                        const iconUrl = iconHash
+                            ? `https://cdn.discordapp.com/app-icons/${encodeURIComponent(app.id)}/${encodeURIComponent(iconHash)}.png?size=256`
                             : defaultQuestionMarkBase64;
 
                         const imgEl = document.createElement('img');
@@ -2110,8 +2112,33 @@ document.addEventListener('DOMContentLoaded', () => {
             elements.modals.deleteProfile?.classList.add('hidden');
         };
 
-        document.getElementById('logoutBtn')?.addEventListener('click', () => {
-            window.location.href = '/auth/logout';
+        document.getElementById('logoutBtn')?.addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            if (btn) {
+                btn.disabled = true;
+            }
+            try {
+                const res = await fetch('/auth/logout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                if (res.ok || res.status === 401) {
+                    window.location.href = '/';
+                    return;
+                }
+                throw new Error(`HTTP ${res.status}`);
+            } catch (err) {
+                console.error('Logout error:', err);
+                if (btn) {
+                    btn.disabled = false;
+                }
+                showToast(
+                    currentLang === 'ar'
+                        ? 'فشل تسجيل الخروج، يرجى المحاولة مرة أخرى. ❌'
+                        : 'Failed to log out. Please try again. ❌',
+                    'error'
+                );
+            }
         });
 
         document.querySelectorAll('.modal-cancel-btn').forEach((btn) => {
@@ -2219,6 +2246,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         window.loadProfile = function (id) {
+            if (lastSavedConfig?.rotatorActive) {
+                showToast(
+                    currentLang === 'ar'
+                        ? 'يرجى إيقاف التبديل التلقائي (Auto-Rotator) أولاً قبل تحميل ملف يدوياً.'
+                        : 'Disable Auto-Rotator in Automation first before manually loading a profile.',
+                    'warning'
+                );
+                return;
+            }
             const profile = userProfiles.find((p) => p.id === id);
             if (profile && profile.configData) {
                 const nowMs = Date.now();

@@ -1,0 +1,21 @@
+services:
+  cloud-rpc:
+    build: .
+    container_name: cloud-rpc
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    environment:
+      DISCORD_TOKEN: "${DISCORD_TOKEN:-}"
+      CLIENT_ID: "${CLIENT_ID:-}"
+      CLIENT_SECRET: "${CLIENT_SECRET:-}"
+      OWNER_ID: "${OWNER_ID:-}"
+      ADMIN_ID: "${ADMIN_ID:-}"
+      COOKIE_SECRET: "${COOKIE_SECRET:-}"
+      REDIRECT_URI: "${REDIRECT_URI:-http://localhost:3000/callback}"
+      DEFAULT_LANG: "${DEFAULT_LANG:-en}"
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      PORT: "${PORT:-3000}"
+      DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data

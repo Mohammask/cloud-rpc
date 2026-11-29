@@ -18,6 +18,37 @@ const path = require('path');
 const util = require('util');
 const WebSocket = require('ws');
 
+function parseTrustProxy(val) {
+    if (typeof val === 'boolean') {
+        return val;
+    }
+    if (typeof val === 'number' && Number.isInteger(val) && val >= 0) {
+        return val === 0 ? false : val;
+    }
+    if (typeof val === 'string') {
+        const trimmed = val.trim().toLowerCase();
+        if (!trimmed || trimmed === 'false' || trimmed === '0') {
+            return false;
+        }
+        if (trimmed === 'true') {
+            return true;
+        }
+        if (/^\d+$/.test(trimmed)) {
+            const hops = parseInt(trimmed, 10);
+            return hops === 0 ? false : hops;
+        }
+        if (['loopback', 'linklocal', 'uniquelocal'].includes(trimmed)) {
+            return trimmed;
+        }
+    }
+    return false;
+}
+
+function resolveDataDir(rawDir) {
+    const trimmed = typeof rawDir === 'string' ? rawDir.trim() : '';
+    return trimmed ? path.resolve(trimmed) : __dirname;
+}
+
 function loadAppConfig() {
     const configPath = path.join(__dirname, 'config.json');
     let fileConfig = {};
@@ -27,9 +58,18 @@ function loadAppConfig() {
         } catch (err) {
             console.error(`[Config Error] Failed to parse config.json: ${err.message}`);
         }
-    } else if (require.main === module) {
+    } else if (
+        require.main === module &&
+        !process.env.DISCORD_TOKEN &&
+        !process.env.CLIENT_ID &&
+        !process.env.CLIENT_SECRET
+    ) {
         console.warn('[Config Warning] config.json not found. Copy config.example.json to config.json (or use environment variables).');
     }
+
+    const rawTrustProxy = process.env.TRUST_PROXY !== undefined
+        ? process.env.TRUST_PROXY
+        : fileConfig.trustProxy;
 
     return {
         token: process.env.DISCORD_TOKEN || fileConfig.token || '',
@@ -40,14 +80,20 @@ function loadAppConfig() {
         cookieSecret: process.env.COOKIE_SECRET || fileConfig.cookieSecret || '',
         defaultLang: process.env.DEFAULT_LANG || fileConfig.defaultLang || 'en',
         port: process.env.PORT || fileConfig.port || 3000,
-        redirectUri: process.env.REDIRECT_URI || fileConfig.redirectUri || 'http://localhost:3000/callback'
+        redirectUri: process.env.REDIRECT_URI || fileConfig.redirectUri || 'http://localhost:3000/callback',
+        trustProxy: parseTrustProxy(rawTrustProxy),
+        dataDir: resolveDataDir(process.env.DATA_DIR || fileConfig.dataDir || '')
     };
 }
 
 const config = loadAppConfig();
+const DATA_DIR = config.dataDir;
+if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+}
 
 // Session file logger
-const logsDir = path.join(__dirname, 'logs');
+const logsDir = path.join(DATA_DIR, 'logs');
 if (!fs.existsSync(logsDir)) {
     fs.mkdirSync(logsDir, { recursive: true });
 }
@@ -127,51 +173,65 @@ const cacheFlushTimer = setInterval(() => {
 cacheFlushTimer.unref();
 
 // Detectable games cache
-const GAMES_CACHE_FILE = path.join(__dirname, 'detectable_games.json');
+const GAMES_CACHE_FILE = path.join(DATA_DIR, 'detectable_games.json');
 let detectableGamesCache = [];
+let gamesFetchPromise = null;
 
 async function fetchDetectableGames() {
-    try {
-        console.log('[System] Fetching detectable games database from Discord in the background...');
-
-        const res = await apiClient.get('https://discord.com/api/v9/applications/detectable', {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept': 'application/json'
-            }
-        });
-
-        if (Array.isArray(res.data)) {
-            detectableGamesCache = res.data;
-            const tempGamesFile = `${GAMES_CACHE_FILE}.tmp`;
-            await fsPromises.writeFile(tempGamesFile, JSON.stringify(detectableGamesCache, null, 2), 'utf8');
-            await fsPromises.rename(tempGamesFile, GAMES_CACHE_FILE);
-            console.log(`[System] Successfully fetched and saved ${detectableGamesCache.length} games to local file!`);
-            return true;
-        }
-        return false;
-    } catch (err) {
-        console.error(`[System Error] Background fetch failed (Rate limit or network issue). Reason: ${err.message}`);
-        return false;
+    if (gamesFetchPromise) {
+        return gamesFetchPromise;
     }
+
+    gamesFetchPromise = (async () => {
+        try {
+            console.log('[System] Fetching detectable games database from Discord in the background...');
+
+            const res = await apiClient.get('https://discord.com/api/v9/applications/detectable', {
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (Array.isArray(res.data)) {
+                detectableGamesCache = res.data;
+                await fsPromises.mkdir(path.dirname(GAMES_CACHE_FILE), { recursive: true });
+                const tempGamesFile = `${GAMES_CACHE_FILE}.tmp`;
+                await fsPromises.writeFile(tempGamesFile, JSON.stringify(detectableGamesCache), 'utf8');
+                await fsPromises.rename(tempGamesFile, GAMES_CACHE_FILE);
+                console.log(`[System] Successfully fetched and saved ${detectableGamesCache.length} games to local file!`);
+                return true;
+            }
+            return false;
+        } catch (err) {
+            console.error(`[System Error] Background fetch failed (Rate limit or network issue). Reason: ${err.message}`);
+            return false;
+        } finally {
+            gamesFetchPromise = null;
+        }
+    })();
+
+    return gamesFetchPromise;
 }
 
 async function loadGamesCache() {
     try {
-        if (fs.existsSync(GAMES_CACHE_FILE)) {
-            console.log('[System] Loading detectable games from local file...');
-            const raw = fs.readFileSync(GAMES_CACHE_FILE, 'utf8');
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-                detectableGamesCache = parsed;
-                console.log(`[System] Successfully loaded ${detectableGamesCache.length} games from local cache!`);
-                return;
-            }
+        console.log('[System] Loading detectable games from local file...');
+        const raw = await fsPromises.readFile(GAMES_CACHE_FILE, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            detectableGamesCache = parsed;
+            console.log(`[System] Successfully loaded ${detectableGamesCache.length} games from local cache!`);
+            return;
         }
-        console.log('[System] Local games cache not found or invalid. Initiating first background download...');
+        console.log('[System] Local games cache invalid. Initiating background download...');
         await fetchDetectableGames();
     } catch (err) {
-        console.error(`[System Error] Error reading local games cache: ${err.message}. Fetching from Discord instead...`);
+        if (err && err.code === 'ENOENT') {
+            console.log('[System] Local games cache not found. Initiating first background download...');
+        } else {
+            console.error(`[System Error] Error reading local games cache: ${err.message}. Fetching from Discord instead...`);
+        }
         await fetchDetectableGames();
     }
 }
@@ -182,7 +242,7 @@ gamesRefreshTimer.unref();
 // Atomic JSON file store
 class SafeStore {
     constructor(filePath) {
-        this.filePath = path.resolve(__dirname, filePath);
+        this.filePath = path.isAbsolute(filePath) ? filePath : path.resolve(DATA_DIR, filePath);
         this.data = Object.create(null);
         this.writePromise = Promise.resolve();
         this.writeTimeout = null;
@@ -191,6 +251,7 @@ class SafeStore {
 
     _init() {
         try {
+            fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
             if (fs.existsSync(this.filePath)) {
                 const raw = fs.readFileSync(this.filePath, 'utf8');
                 let parsed = JSON.parse(raw || '{}');
@@ -247,6 +308,7 @@ class SafeStore {
 
             this.writePromise = this.writePromise.then(async () => {
                 try {
+                    await fsPromises.mkdir(path.dirname(this.filePath), { recursive: true });
                     const tempPath = `${this.filePath}.tmp`;
                     await fsPromises.writeFile(tempPath, JSON.stringify(this.data, null, 2), { encoding: 'utf8', mode: 0o600 });
                     await fsPromises.rename(tempPath, this.filePath);
@@ -268,6 +330,7 @@ class SafeStore {
         }
         this.writePromise = this.writePromise.then(async () => {
             try {
+                await fsPromises.mkdir(path.dirname(this.filePath), { recursive: true });
                 const tempPath = `${this.filePath}.tmp`;
                 await fsPromises.writeFile(tempPath, JSON.stringify(this.data, null, 2), { encoding: 'utf8', mode: 0o600 });
                 await fsPromises.rename(tempPath, this.filePath);
@@ -279,8 +342,8 @@ class SafeStore {
     }
 }
 
-const tokensStore = new SafeStore('./tokens.json');
-const configsStore = new SafeStore('./rpc_configs.json');
+const tokensStore = new SafeStore(path.join(DATA_DIR, 'tokens.json'));
+const configsStore = new SafeStore(path.join(DATA_DIR, 'rpc_configs.json'));
 
 // Only Guilds intent is needed for slash commands; no privileged intents required
 const client = new Client({
@@ -326,7 +389,7 @@ function resolveCookieSecret() {
 const COOKIE_SECRET = resolveCookieSecret();
 const COOKIE_MAX_AGE = 1000 * 60 * 60 * 24 * 30;
 
-app.set('trust proxy', 1);
+app.set('trust proxy', config.trustProxy);
 app.disable('x-powered-by');
 
 // Security headers and request guards
@@ -358,15 +421,17 @@ app.use((req, res, next) => {
 app.use(cookieParser(COOKIE_SECRET));
 app.use(express.json({ limit: '100kb' }));
 
-// Reject cross-site browser requests to API endpoints
-app.use('/api', (req, res, next) => {
+// Reject cross-site browser requests on state-changing/API endpoints
+function rejectCrossSiteBrowserRequest(req, res, next) {
     res.setHeader('Vary', 'Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site');
     const fetchSite = req.get('Sec-Fetch-Site');
     if (fetchSite && fetchSite === 'cross-site') {
         return res.status(403).json({ error: 'Forbidden cross-site request' });
     }
     next();
-});
+}
+
+app.use('/api', rejectCrossSiteBrowserRequest);
 
 // Validation and sanitization helpers
 const SNOWFLAKE_REGEX = /^\d{17,20}$/;
@@ -1574,22 +1639,9 @@ async function updateUserPresence(userId) {
                     const pSize = Math.max(1, parseInt(myConfig.partySize, 10) || 1);
                     const pMax = Math.max(pSize, parseInt(myConfig.partyMax, 10) || pSize);
                     rpcActivity.party = {
-                        id: myConfig.partyId || `party_${userId}_${Date.now()}`,
+                        id: `party_${userId}_${Date.now()}`,
                         size: [pSize, pMax]
                     };
-                }
-
-                if (myConfig.joinSecret) {
-                    if (!rpcActivity.party) {
-                        rpcActivity.party = {
-                            id: myConfig.partyId || `party_${userId}_${Date.now()}`
-                        };
-                    }
-                    rpcActivity.secrets = {
-                        join: myConfig.joinSecret
-                    };
-                    rpcActivity.instance = true;
-                    rpcActivity.flags = 1;
                 }
 
                 if (myConfig.resolvedIcon || myConfig.largeImage || myConfig.smallImage || myConfig.largeText || myConfig.smallText) {
@@ -1760,7 +1812,7 @@ app.get('/auth/login', callbackLimiter, (req, res) => {
     res.redirect(oauthUrl);
 });
 
-app.get('/auth/logout', (req, res) => {
+app.post('/auth/logout', rejectCrossSiteBrowserRequest, (req, res) => {
     const session = getAuthenticatedSession(req);
     if (session) {
         const tokenData = tokensStore.get(session.userId);
@@ -1772,7 +1824,7 @@ app.get('/auth/logout', (req, res) => {
     }
     res.clearCookie('userId', getClearCookieOptions(req));
     res.clearCookie('oauthState', getClearCookieOptions(req));
-    res.redirect('/');
+    res.json({ success: true, redirect: '/' });
 });
 
 app.get('/callback', callbackLimiter, async (req, res) => {
@@ -1921,7 +1973,16 @@ app.get('/api/search-games', requireAuth, (req, res) => {
     const lowerQuery = query.toLowerCase();
     const results = detectableGamesCache
         .filter((appItem) => appItem && typeof appItem.name === 'string' && appItem.name.toLowerCase().includes(lowerQuery))
-        .slice(0, 50);
+        .slice(0, 50)
+        .map((appItem) => {
+            const icon = appItem.icon_hash || appItem.icon || null;
+            return {
+                id: appItem.id,
+                name: appItem.name,
+                icon: icon,
+                icon_hash: icon
+            };
+        });
     res.json(results);
 });
 
@@ -1933,18 +1994,22 @@ app.get('/api/app-info/:id', requireAuth, async (req, res) => {
 
     try {
         const localApp = detectableGamesCache.find((appItem) => appItem.id === appId);
-        if (localApp && localApp.icon) {
+        const localIcon = localApp ? (localApp.icon_hash || localApp.icon || null) : null;
+        if (localApp && localIcon) {
             return res.json({
                 id: localApp.id,
-                icon: localApp.icon,
+                icon: localIcon,
+                icon_hash: localIcon,
                 name: localApp.name
             });
         }
 
         const response = await apiClient.get(`https://discord.com/api/v10/applications/${appId}/rpc`);
+        const remoteIcon = response.data?.icon_hash || response.data?.icon || null;
         res.json({
             id: response.data?.id || appId,
-            icon: response.data?.icon || null,
+            icon: remoteIcon,
+            icon_hash: remoteIcon,
             name: response.data?.name || null
         });
     } catch (err) {
@@ -1952,6 +2017,27 @@ app.get('/api/app-info/:id', requireAuth, async (req, res) => {
         res.json({ id: appId, icon: null });
     }
 });
+
+const ROTATOR_UNLOCKED_SAVE_FIELDS = [
+    'status',
+    'device',
+    'customStatusText',
+    'customStatusEmoji',
+    'rpcEnabled'
+];
+
+const SPOTIFY_LOCKED_GAME_FIELDS = [
+    'activityType',
+    'appId',
+    'name',
+    'details',
+    'state',
+    'timeOffsetRaw',
+    'startTimestamp',
+    'largeImage',
+    'smallImage',
+    'resolvedIcon'
+];
 
 app.post('/api/save', requireAuth, (req, res) => {
     const userId = req.userId;
@@ -1962,11 +2048,26 @@ app.post('/api/save', requireAuth, (req, res) => {
 
         sanitizedData.loopToggle = !(userConfig.loopToggle || false);
 
-        if (!sanitizedData.startTimestamp) {
-            sanitizedData.startTimestamp = userConfig.startTimestamp || Date.now();
+        if (userConfig.rotatorActive) {
+            // While Auto-Rotator owns the active profile, only unlocked top-level presence fields may change
+            for (const key of ROTATOR_UNLOCKED_SAVE_FIELDS) {
+                if (sanitizedData[key] !== undefined) {
+                    userConfig[key] = sanitizedData[key];
+                }
+            }
+            userConfig.loopToggle = sanitizedData.loopToggle;
+        } else {
+            if (userConfig.isSpotify && sanitizedData.isSpotify) {
+                for (const lockedKey of SPOTIFY_LOCKED_GAME_FIELDS) {
+                    delete sanitizedData[lockedKey];
+                }
+            }
+            if (!sanitizedData.startTimestamp) {
+                sanitizedData.startTimestamp = userConfig.startTimestamp || Date.now();
+            }
+            Object.assign(userConfig, sanitizedData);
         }
 
-        Object.assign(userConfig, sanitizedData);
         configsStore.set(userId, userConfig);
 
         updateUserPresence(userId).catch((e) => {
@@ -2035,26 +2136,44 @@ app.post('/api/save-automation', requireAuth, (req, res) => {
     const userConfig = getOrInitConfig(userId);
     const { rotatorActive, rotatorLoopQueue, rotatorQueue, sleepData } = req.body || {};
 
-    userConfig.rotatorActive = Boolean(rotatorActive);
-    userConfig.rotatorLoopQueue = Boolean(rotatorLoopQueue);
-
-    if (Array.isArray(rotatorQueue)) {
-        const validProfileIds = new Set((userConfig.profiles || []).map((p) => p.id));
-        userConfig.rotatorQueue = rotatorQueue
+    const validProfileIds = new Set((userConfig.profiles || []).map((p) => p.id));
+    const filteredQueue = Array.isArray(rotatorQueue)
+        ? rotatorQueue
             .filter((item) => item && typeof item.profileId === 'string' && validProfileIds.has(item.profileId))
             .slice(0, 10)
             .map((item) => ({
                 profileId: item.profileId,
                 delayMs: Math.max(20000, parseInt(item.delayMs, 10) || 300000)
-            }));
-    } else {
-        userConfig.rotatorQueue = [];
+            }))
+        : [];
+
+    if (Boolean(rotatorActive) && filteredQueue.length === 0) {
+        return res.status(400).json({ error: 'At least one valid profile is required to enable Auto-Rotator.' });
     }
 
-    if (userConfig.rotatorQueue.length === 0) {
-        userConfig.rotatorActive = false;
+    let nextSleepData = null;
+    if (sleepData && typeof sleepData === 'object') {
+        const uptimeMs = Math.max(0, parseInt(sleepData.uptime, 10) || 0);
+        const downtimeMs = Math.max(0, parseInt(sleepData.downtime, 10) || 0);
+        if (Boolean(sleepData.active) && uptimeMs === 0 && downtimeMs === 0) {
+            return res.status(400).json({ error: 'Uptime or Downtime duration is required to enable Smart Sleep.' });
+        }
+        const isActive = Boolean(sleepData.active) && (uptimeMs > 0 || downtimeMs > 0);
+        const currentState = userConfig.serviceEnabled === false ? 'OFF' : 'ON';
+
+        nextSleepData = {
+            uptime: uptimeMs,
+            downtime: downtimeMs,
+            loop: Boolean(sleepData.loop),
+            state: currentState,
+            lastSwitch: Date.now(),
+            active: isActive
+        };
     }
 
+    userConfig.rotatorActive = Boolean(rotatorActive);
+    userConfig.rotatorLoopQueue = Boolean(rotatorLoopQueue);
+    userConfig.rotatorQueue = filteredQueue;
     userConfig.rotatorIndex = 0;
     userConfig.rotatorLastSwitch = Date.now();
 
@@ -2065,21 +2184,8 @@ app.post('/api/save-automation', requireAuth, (req, res) => {
         }
     }
 
-    if (sleepData && typeof sleepData === 'object') {
-        const uptimeMs = Math.max(0, parseInt(sleepData.uptime, 10) || 0);
-        const downtimeMs = Math.max(0, parseInt(sleepData.downtime, 10) || 0);
-        const isActive = Boolean(sleepData.active) && (uptimeMs > 0 || downtimeMs > 0);
-
-        const currentState = userConfig.serviceEnabled === false ? 'OFF' : 'ON';
-
-        userConfig.sleepData = {
-            uptime: uptimeMs,
-            downtime: downtimeMs,
-            loop: Boolean(sleepData.loop),
-            state: currentState,
-            lastSwitch: Date.now(),
-            active: isActive
-        };
+    if (nextSleepData) {
+        userConfig.sleepData = nextSleepData;
     }
 
     configsStore.set(userId, userConfig);
@@ -2146,13 +2252,6 @@ client.once(Events.ClientReady, async () => {
     } catch (e) {
         console.error('[System Error] Failed to register slash commands:', e.message);
     }
-
-    startAllGateways();
-
-    const gamesLoadTimeout = setTimeout(() => {
-        loadGamesCache();
-    }, 5000);
-    gamesLoadTimeout.unref();
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
@@ -2343,6 +2442,12 @@ if (require.main === module) {
         }
     });
 
+    // Decoupled from bot login so saved user gateways and game cache initialize even without a bot token
+    startAllGateways();
+    loadGamesCache().catch((err) => {
+        console.error('[System Error] Initial games cache load failed:', err.message);
+    });
+
     const engineInterval = setInterval(runEngineTick, 5000);
     engineInterval.unref();
 
@@ -2398,9 +2503,11 @@ if (require.main === module) {
 
 module.exports = {
     app,
+    DATA_DIR,
     SafeStore,
     tokensStore,
     configsStore,
+    parseTrustProxy,
     parseSmartTime,
     parseSpotifyTime,
     sanitizeConfigPayload,
@@ -2413,5 +2520,7 @@ module.exports = {
     updateUserPresence,
     connectUserGateway,
     cleanupGateway,
-    refreshUserToken
+    refreshUserToken,
+    loadGamesCache,
+    fetchDetectableGames
 };

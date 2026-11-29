@@ -6,6 +6,7 @@ config.json
 tokens.json
 rpc_configs.json
 detectable_games.json
+data/
 *.tmp
 .env
 
