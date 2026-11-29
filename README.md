@@ -16,7 +16,7 @@ Cloud RPC is **not** a traditional self-bot. It runs using a standard **Discord 
 
 [Features](#features) • [Screenshots](#screenshots) • [Discord Portal Setup](#discord-developer-portal-setup) • [Installation & Configuration](#installation--configuration) • [Maintenance & Support](#maintenance--support) • [Disclaimer](#disclaimer--terms-of-service-notice)
 
-![Cloud RPC Dashboard Preview](./assets/dashboard-preview.png)
+![Cloud RPC Animated Demo](./assets/demo-preview.webp)
 
 </div>
 
@@ -101,6 +101,9 @@ Spoof the platform identity sent during the Discord Gateway handshake across **6
 ---
 
 ## Screenshots
+
+### Presence Builder Dashboard
+![Cloud RPC Dashboard Preview](./assets/dashboard-preview.png)
 
 ### Login Page
 ![Cloud RPC Login Page](./assets/login-preview.png)
