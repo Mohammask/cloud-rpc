@@ -16,9 +16,9 @@ Cloud RPC is **not** a traditional self-bot. It runs using a standard **Discord 
 
 [Features](#features) • [Screenshots](#screenshots) • [Discord Portal Setup](#discord-developer-portal-setup) • [Installation & Configuration](#installation--configuration) • [Maintenance & Support](#maintenance--support) • [Disclaimer](#disclaimer--terms-of-service-notice)
 
-![Cloud RPC Animated Demo](./assets/demo-preview.webp)
-
 </div>
+
+https://github.com/user-attachments/assets/084ebdfc-eb74-440c-8199-b0d58a1c6866
 
 ---
 
